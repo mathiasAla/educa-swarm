@@ -1,0 +1,112 @@
+version: "3.8"
+
+
+x-app-deploy: &app-deploy
+  resources:
+    limits:
+      memory: 512M
+  update_config:
+    parallelism: 1
+    delay: 10s
+    failure_action: rollback
+  restart_policy:
+    condition: on-failure
+    delay: 10s
+
+services:
+  mysql:
+    image: mysql:8.0
+    command: --performance-schema=OFF --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    configs:
+      - source: init_db
+        target: /docker-entrypoint-initdb.d/init.sql
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - educa-net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          memory: 768M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+
+  ms-usuarios:
+    image: mathiasbaltazar/ms-usuarios:1.0.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_usuarios
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    ports:
+      - "8081:8081"
+    networks:
+      - educa-net
+    deploy:
+      <<: *app-deploy
+      replicas: 2
+
+  ms-catalogo:
+    image: mathiasbaltazar/ms-catalogo:1.0.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_catalogo
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    ports:
+      - "8082:8082"
+    networks:
+      - educa-net
+    deploy:
+      <<: *app-deploy
+      replicas: 2
+
+  ms-prestamos:
+    image: mathiasbaltazar/ms-prestamos:1.0.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_prestamos
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      USUARIOS_SERVICE_URL: http://ms-usuarios:8081
+      CATALOGO_SERVICE_URL: http://ms-catalogo:8082
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    ports:
+      - "8083:8083"
+    networks:
+      - educa-net
+    deploy:
+      <<: *app-deploy
+      replicas: 2
+
+  ms-recursos-digitales:
+    image: mathiasbaltazar/ms-recursos-digitales:1.0.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_recursos
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    ports:
+      - "8084:8084"
+    networks:
+      - educa-net
+    deploy:
+      <<: *app-deploy
+      replicas: 1
+
+configs:
+  init_db:
+    file: ./init-db/init.sql
+
+volumes:
+  mysql-data:
+
+networks:
+  educa-net:
+    driver: overlay
