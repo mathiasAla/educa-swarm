@@ -69,7 +69,7 @@ services:
       replicas: 2
 
   ms-prestamos:
-    image: mathiasbaltazar/ms-prestamos:1.0.0
+    image: mathiasbaltazar/ms-prestamos:1.1.0
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/db_prestamos
       SPRING_DATASOURCE_USERNAME: root
@@ -77,6 +77,8 @@ services:
       USUARIOS_SERVICE_URL: http://ms-usuarios:8081
       CATALOGO_SERVICE_URL: http://ms-catalogo:8082
       JAVA_TOOL_OPTIONS: -Xmx256m
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+      AWS_REGION: us-east-1
     ports:
       - "8083:8083"
     networks:
